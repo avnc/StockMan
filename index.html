@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>StockMan</title>
+<meta name="description" content="A workshop inventory of metal bar, plate, tube and offcuts, all in millimetres. Enter the finished size of a part to see which pieces it can be cut from, mark pieces as used, log saw cuts, and add or edit numbered pieces, several at once. Identical pieces share a row. Matching pieces show a 3D drawing of the part centred in the stock, or as a cut-off piece. Near-black with an orange accent: a grey search panel sits above a list with cross-sections and lengths drawn as bars. Also called a stock list, material tracker or cut list helper.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#000;--panel:#141414;--raised:#1f1f1f;--ink:#dcdcdc;--soft:#a6a6a6;--line:#303030;--edge:#424242;--field:#141414;
+--link:#e89a5e;--mark:#dc7734;--part:#58ccff;--bad:#ff8d84;
+--al:#b9bdc4;--br:#d2a32c;--st:#747b88;--cu:#c56a3d;--ot:#9a8fa0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.25;margin:0}
+h1{font-size:26px}h2{font-size:22px}h3{font-size:16px}
+.in{max-width:1100px;margin:auto;padding-inline:16px}
+header{background:var(--raised);border-bottom:1px solid var(--line);padding-block:14px 18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+button,input,select,textarea{font:inherit;min-height:44px;border-radius:6px}
+button{cursor:pointer;border:1px solid var(--edge);background:var(--panel);color:var(--ink);padding:8px 16px}
+button:hover:not(:disabled){border-color:var(--mark);color:var(--link)}button.go:hover:not(:disabled){background:#e89a5e;color:#141414}
+button.go{background:var(--mark);border-color:var(--mark);color:#141414;font-weight:600}
+button.plain{background:none;border-color:transparent;color:var(--link);padding-inline:8px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+input{accent-color:var(--mark)}
+input,select,textarea{width:100%;border:1px solid var(--edge);background:var(--field);color:var(--ink);padding:8px 10px}
+label{display:block;font-size:15px}label>input,label>select,label>textarea{margin-top:4px}
+label.tick{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px}label.tick input{width:22px;min-height:22px;height:22px;margin:0;flex:none}
+#find{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-top:18px;align-items:end}
+#find label{grid-column:span 2}#find .acts{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#findmsg,.hint{margin:0;font-size:15px}.hint{flex-basis:100%;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-block:20px 12px}
+.chips button[aria-pressed=true]{color:var(--link);border-color:var(--mark)}
+.chips small{font-size:14px;font-weight:400}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+#state{color:var(--bad);margin:12px 0 0}#state:empty{display:none}
+ul{list-style:none;margin:12px 0 0;padding:0 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px}li.p:last-child{border:0}
+li.p{display:grid;grid-template-columns:86px 56px minmax(0,1fr) auto;gap:14px;align-items:center;padding-block:14px;border-bottom:1px solid var(--line)}
+li.p.used{opacity:.6}
+.id{font-size:19px;font-weight:600}
+.sec{width:52px;height:52px;display:block}
+.nm{font-weight:600}.sub{color:var(--soft);font-size:15px;overflow-wrap:anywhere}
+.bar{height:12px;margin-block:6px;display:flex;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%}.bar .cut{background:repeating-linear-gradient(135deg,var(--mark) 0 5px,#15161a 5px 8px)}
+.fit{font-weight:600}
+.btns{display:flex;gap:8px}.btns button{padding-inline:14px}.use{border-color:var(--mark);color:var(--link)}.nos{font-size:15px;font-weight:600;overflow-wrap:anywhere}#gl{display:flex;flex-wrap:wrap;gap:8px;margin-block:14px}
+.empty{padding-block:28px 40px;max-width:60ch}.empty svg{width:100%;height:auto;display:block;margin-bottom:20px}
+.empty p{margin:8px 0 16px}
+#where{margin-block:40px 48px}
+.lo{display:grid;grid-template-columns:minmax(90px,180px) minmax(0,1fr) auto;gap:14px;align-items:center;padding-block:8px}
+.lo .tr{height:14px;background:var(--raised);border-radius:2px}.lo .tr i{display:block;height:100%;background:var(--mark);border-radius:2px}.lo.over i{background:var(--bad)}.lo.over b{color:var(--bad)}
+.iso{width:230px;height:150px;display:block}
+li.fits{grid-template-columns:86px 230px minmax(0,1fr) auto}
+dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:8px;background:var(--raised);color:var(--ink);padding:20px;box-shadow:0 0 0 1px var(--line)}
+dialog::backdrop{background:#000c}
+/* On a phone, keep the dialog in the space above the keyboard (--vt and --vh follow it). */
+@media(pointer:coarse){dialog{margin-top:calc(var(--vt,0px) + 12px);margin-bottom:auto;max-height:calc(var(--vh,100dvh) - 24px)}}
+#dp{padding-bottom:0;scroll-padding-block:16px 150px}#dp .top{flex-wrap:nowrap;margin-bottom:10px}
+#pfoot{position:sticky;bottom:0;z-index:1;margin:14px -20px 0;padding:12px 20px;background:var(--raised);border-top:1px solid var(--line);display:grid;gap:10px}
+#pnext{display:none}
+#undo{flex:none}
+/* wrap-reverse puts Save and add another where Next was, under the thumb. */
+@media(pointer:coarse){#pfoot .end{flex-wrap:wrap-reverse}#pfoot .end button{flex:1 1 auto;min-height:50px}#pfoot.more #pnext{display:block}#pfoot.more #psave,#pfoot.more #pmore{display:none}}
+dialog form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;align-items:end}dialog form>*{grid-column:1/-1}dialog .h{grid-column:span 3}dialog .t{grid-column:span 2}
+.err{color:var(--bad);margin:0}.err:empty{display:none}
+.end{display:flex;flex-wrap:wrap;gap:8px}.sum{margin:0;background:var(--panel);padding:12px;border-radius:6px}
+[hidden]{display:none!important}
+#toast{position:fixed;left:50%;bottom:16px;translate:-50% 0;width:min(520px,calc(100vw - 24px));background:#2b2b2b;color:var(--ink);box-shadow:0 0 0 1px var(--edge),0 6px 24px #000;border-radius:8px;padding:10px 10px 10px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:5}
+#pfoot #toast{position:static;translate:none;width:auto;box-shadow:none;background:none;padding:0;font-weight:600}
+@media(max-width:640px){dialog form{column-gap:10px}dialog .t{font-size:14px}dialog .t input{font-size:16px}.btns{gap:6px}.btns button{padding-inline:10px}#find label{grid-column:span 4}#find .wide{grid-column:span 6}
+li.p{grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px}.id{grid-column:2;grid-row:1}.sec{grid-column:1;grid-row:1/3}.body{grid-column:2/4;grid-row:2}.btns{grid-column:3;grid-row:1}
+li.p.fits{grid-template-columns:minmax(0,1fr) auto}.fits .id{grid-column:1}.fits .btns{grid-column:2}.fits .iso{grid-column:1/-1;grid-row:2;width:100%;height:190px}.fits .body{grid-column:1/-1;grid-row:3}}
+</style></head><body>
+<header><div class="in">
+<div class="top"><h1>StockMan</h1><button class="go" id="add" disabled>Add a piece</button></div>
+<form id="find" novalidate>
+<label class="wide">Material<select id="fmat"><option value="">Any</option></select></label>
+<label class="wide">Part is<select id="fshape"><option value="box">Block</option><option value="round">Round</option></select></label>
+<label><span id="lx">Length, mm</span><input id="fx" type="number" inputmode="decimal" min="0" step="any"></label>
+<label><span id="ly">Width, mm</span><input id="fy" type="number" inputmode="decimal" min="0" step="any"></label>
+<label id="lzw">Thickness, mm<input id="fz" type="number" inputmode="decimal" min="0" step="any"></label>
+<label>Spare per side, mm<input id="fa" type="number" inputmode="decimal" min="0" step="any" value="1"></label>
+<div class="acts"><p class="hint">Spare is metal left on every face for machining.</p><p id="findmsg" role="status">Enter a finished size to see which pieces it can be cut from.</p><button type="button" class="plain" id="clear" hidden>Clear size</button><label class="tick" id="wcut" hidden><input type="checkbox" id="fcut">Show as cut-off piece</label></div>
+</form></div></header>
+<main class="in">
+<div class="chips" id="chips"></div>
+<div class="tools"><input id="q" type="search" placeholder="Search number, alloy, size, place or note" aria-label="Search the stock"><label class="tick"><input type="checkbox" id="showused">Show used up</label></div>
+<p id="state" role="alert"></p>
+<div id="list"><p>Loading the stock list…</p></div>
+<section id="where" hidden><h2>Weight by place</h2><div id="locs"></div>
+<p class="sub">Weights are worked out from size and alloy. Rack levels are measured against 50 kg each.</p>
+<button id="csv">Copy as CSV</button></section>
+</main>
+
+<dialog id="dp" aria-labelledby="dpt"><div class="top"><h2 id="dpt">Add a piece</h2><button type="button" class="plain" data-x>Close</button></div><form id="fp" novalidate>
+<label class="h">Material<select id="pmat" autofocus></select></label>
+<label class="h">Alloy<select id="pal"></select></label>
+<label id="wal" hidden>New alloy<input id="palloy" autocomplete="off" placeholder="Remembered once you save"></label>
+<label>Shape<select id="pshape"></select></label>
+<label class="t" id="wl"><span>Length, mm</span><input id="pl" type="number" inputmode="decimal" min="0" step="any"></label>
+<label class="t" id="wa"><span></span><input id="pa" type="number" inputmode="decimal" min="0" step="any"></label>
+<label class="t" id="wb"><span></span><input id="pb" type="number" inputmode="decimal" min="0" step="any"></label>
+<label class="t" id="wt"><span>Wall, mm</span><input id="pt" type="number" inputmode="decimal" min="0" step="any"></label>
+<label class="h" id="wn">How many<input id="pn" type="number" inputmode="numeric" min="1" max="50" step="1" value="1"></label>
+<label class="h"><span id="lpid">Number</span><input id="pid" autocomplete="off" autocapitalize="characters"></label>
+<label class="h">Place<input id="ploc" list="places" autocomplete="off" placeholder="Rack level 1"></label><datalist id="places"></datalist>
+<label>Note<textarea id="pnote" rows="2" placeholder="Supplier, price, condition"></textarea></label>
+</form><div id="pfoot"><p class="err" id="perr" role="alert"></p>
+<div class="end"><button class="go" id="pnext" form="fp">Next</button><button type="button" class="go" id="pmore">Save and add another</button><button type="button" id="psave">Save and close</button><button type="button" class="plain" id="pdel">Delete entry</button></div>
+</div></dialog>
+
+<dialog id="dc" aria-labelledby="dct"><form id="fc" novalidate>
+<h2 id="dct">Cut</h2><p class="sub" id="csub" style="margin:0"></p>
+<label class="t">Cut length, mm<input id="cl" type="number" inputmode="decimal" min="0" step="any"></label>
+<label class="t">How many<input id="cn" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
+<label class="t">Saw kerf, mm<input id="ck" type="number" inputmode="decimal" min="0" step="any" value="2"></label>
+<label>Used for<input id="cfor" autocomplete="off" placeholder="Optional"></label>
+<p class="sum" id="csum" role="status"></p>
+<label class="tick"><input type="checkbox" id="ckeep"><span id="ckeept">Keep the cut piece in stock under its own number</span></label>
+<p class="err" id="cerr" role="alert"></p>
+<div class="end"><button class="go" id="csave">Save the cut</button><button type="button" id="cused">Mark all used up</button><button type="button" class="plain" data-x>Cancel</button></div>
+<div id="chist"></div>
+</form></dialog>
+<dialog id="dg" aria-labelledby="dgt"><h2 id="dgt"></h2><p class="sub" style="margin:6px 0 0">They’re all the same size. Pick the number written on the piece.</p><div id="gl"></div><button type="button" class="plain" data-x>Cancel</button></dialog>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button type="button" id="undo">Undo</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const MAT={al:{n:'Aluminium',p:'A',d:2.7,a:['6061','6082','7075','5083','MIC-6']},br:{n:'Brass',p:'B',d:8.5,a:['C360','C260','CZ121']},st:{n:'Steel',p:'S',d:7.85,a:['1018','12L14','4140','O1','303 stainless','304 stainless','316 stainless']},cu:{n:'Copper',p:'C',d:8.94,a:['C110','C101','C145']},ot:{n:'Other',p:'X',d:0,a:[]}};
+const SH={flat:{n:'Flat bar, plate or block',s:'flat',a:'Width, mm',b:'Thickness, mm'},round:{n:'Round bar',s:'round',a:'Diameter, mm'},hex:{n:'Hex bar',s:'hex',a:'Across flats, mm'},rtube:{n:'Round tube',s:'round tube',a:'Outside dia., mm',t:1},stube:{n:'Rectangular tube',s:'tube',a:'Width, mm',b:'Height, mm',t:1},angle:{n:'Angle',s:'angle',a:'Leg 1, mm',b:'Leg 2, mm',t:1},bin:{n:'Bin of small offcuts',s:'offcuts bin'}};
+const mat=p=>Object.hasOwn(MAT,p.mat)?p.mat:'ot',M=p=>MAT[mat(p)],S=p=>Object.hasOwn(SH,p.shape)?SH[p.shape]:SH.bin;
+const r1=n=>Math.round(n*10)/10,num=i=>{const v=parseFloat($(i).value);return Number.isFinite(v)?v:0};
+const fitsNow=(a,b)=>a<=b+1e-6;
+function area(p){const{a=0,b=0,t=0}=p;switch(p.shape){case'flat':return a*b;case'round':return Math.PI/4*a*a;case'hex':return Math.sqrt(3)/2*a*a;case'rtube':return Math.PI*t*(a-t);case'stube':return a*b-(a-2*t)*(b-2*t);case'angle':return t*(a+b-t)}return 0}
+function density(p){const s=String(p.alloy||'');return /^7\d{3}/.test(s)&&mat(p)==='al'?2.81:/stainless|^3(03|04|16)/i.test(s)&&mat(p)==='st'?8:M(p).d}
+const kg=p=>area(p)*(p.len||0)*density(p)/1e6;
+const size=p=>{const x=S(p);if(x===SH.bin)return'';return(p.shape==='round'||p.shape==='rtube'?'Ø':'')+[p.a,x.b&&p.b,x.t&&p.t].filter(v=>v!==undefined&&v!==false).join(' × ')};
+const dims=p=>S(p)===SH.bin?'':(p.len>0?p.len+' × ':'')+size(p)+' mm'+(p.shape==='hex'?' A/F':'');
+// Shortest length to saw off for a part (spare included), or null. Square-on orientations only.
+// at: blank size along the stock's length, width and height; ax: which of those a round part's axis follows.
+function cutFor(p,n){
+ if(!['flat','round','hex'].includes(p.shape))return null;
+ const hx=(u,v)=>fitsNow(v,p.a)&&fitsNow(u/2,(p.a-v/2)/Math.sqrt(3));
+ const one=(u,v)=>p.shape==='flat'?fitsNow(u,p.a)&&fitsNow(v,p.b):p.shape==='round'?fitsNow(Math.hypot(u,v),p.a):hx(u,v);
+ const c=[],add=(l,u,v,ax=0,ay=0)=>{if(!fitsNow(l,p.len))return;if(one(u,v))c.push({len:l,at:[l,u,v],ax});else if(one(v,u))c.push({len:l,at:[l,v,u],ax:ay})};
+ if(n.round){if(fitsNow(n.d,p.shape==='flat'?Math.min(p.a,p.b):p.a)&&fitsNow(n.l,p.len))c.push({len:n.l,at:[n.l,n.d,n.d],ax:0});add(n.d,n.l,n.d,1,2)}
+ else{add(n.x,n.y,n.z);add(n.y,n.x,n.z);add(n.z,n.x,n.y)}
+ return c.length?c.reduce((m,x)=>x.len<m.len-1e-6?x:m):null}
+// Isometric view of the finished part centred in the stock, or (off) in the end piece that gets sawn off.
+// Long stock is shortened: its far end fades out.
+let isoN=0;
+function iso(p,f,n,off){
+ const X=p.shape==='hex'?2*p.a/Math.sqrt(3):p.a,Z=p.shape==='flat'?p.b:p.a,e=n.e,cut=f.len,L=Math.min(p.len,off?Math.max(cut*1.6,cut+.9*Math.max(X,Z)):cut+2*Math.max(X,Z,cut*.4)),broken=L<p.len-1e-6,flat=p.shape==='flat';
+ const ring=(k,w,h,rot=0)=>Array.from({length:k},(_,i)=>{const t=2*Math.PI*i/k+rot;return[w/2*Math.cos(t),h/2*Math.sin(t)]}),rect=(w,h)=>[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
+ const pr=q=>[(q[0]-q[1])*.866,(q[0]+q[1])*.5-q[2]];
+ // A convex section (counter-clockwise) swept along axis k from lo to hi, centred at o on the other two axes.
+ const prism=(s,k,lo,hi,o)=>{const i=(k+1)%3,j=(k+2)%3,P=(v,t)=>{const q=[0,0,0];q[k]=t;q[i]=o[0]+v[0];q[j]=o[1]+v[1];return pr(q)},out=[];
+  s.forEach((v,m)=>{const w=s[(m+1)%s.length],N=[0,0,0],g=Math.hypot(w[0]-v[0],w[1]-v[1])||1;N[i]=(w[1]-v[1])/g;N[j]=(v[0]-w[0])/g;if(N[0]+N[1]+N[2]>1e-6)out.push({pts:[P(v,lo),P(w,lo),P(w,hi),P(v,hi)],sh:.62+.38*N[2]-.14*N[1]})});
+  out.push({pts:s.map(v=>P(v,hi)),sh:k===2?1:k===1?.48:.72,cap:1});return out};
+ const sec=flat?rect(X,Z):p.shape==='round'?ring(48,X,Z):ring(6,X,X);
+ const body=prism(sec,0,0,L,[0,0]),cy=flat&&off?X/2-f.at[1]/2:0,cz=flat&&off?f.at[2]/2-Z/2:0,c=[off?L-cut/2:L/2,cy,cz],d=f.at.map(v=>v-2*e),k=f.ax,i=(k+1)%3,j=(k+2)%3;
+ const part=prism(n.round?ring(40,d[i],d[j]):rect(d[i],d[j]),k,c[k]-d[k]/2,c[k]+d[k]/2,[c[i],c[j]]);
+ const all=body.flatMap(x=>x.pts),xs=all.map(q=>q[0]),ys=all.map(q=>q[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0,s=Math.min(220/w,140/h),ox=115-(x0+w/2)*s,oy=75-(y0+h/2)*s;
+ const T=q=>[ox+q[0]*s,oy+q[1]*s],S=q=>T(q).map(r1).join(),pts=a=>a.map(S).join(' '),col=`var(--${mat(p)})`,round=p.shape==='round';
+ const tone=(c,sh)=>`color-mix(in srgb,${c} ${Math.round(100*Math.max(.3,Math.min(1,sh)))}%,#000)`;
+ const cp=sec.map(v=>pr([L-cut,v[0],v[1]])),id='fade'+isoN++,g0=T(pr([0,0,0])),g1=T(pr([Math.max(1,(L-cut)*(off?.75:.35)),0,0]));
+ return`<svg class="iso" viewBox="0 0 230 150" role="img" aria-label="The part drawn ${off?'in the end piece sawn off':'centred in'} ${esc(p.id)}">${broken?`<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${r1(g0[0])}" y1="${r1(g0[1])}" x2="${r1(g1[0])}" y2="${r1(g1[1])}"><stop stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="230" height="150"><path d="M0 0h230v150H0z" fill="url(#${id})"/></mask></defs>`:''}<g${broken?` mask="url(#${id}m)"`:''}>${body.map(b=>`<polygon points="${pts(b.pts)}" style="fill:${tone(col,b.sh)}" fill-opacity=".5" stroke="${round&&!b.cap?'none':col}" stroke-width="1" stroke-linejoin="round"/>`).join('')}</g>${off?`<polygon points="${pts(cp)}" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="4 3"/>`:''}${part.map(b=>{const t=tone('var(--part)',b.sh);return`<polygon points="${pts(b.pts)}" style="fill:${t};stroke:${n.round&&!b.cap?t:'#15161a'}" stroke-width=".7" stroke-linejoin="round"/>`}).join('')}<g${broken?` mask="url(#${id}m)"`:''}>${body.filter(b=>b.cap||!round).map(b=>`<polygon points="${pts(b.pts)}" fill="none" stroke="${col}" stroke-opacity=".75" stroke-linejoin="round"/>`).join('')}</g></svg>`}
+function need(){const e=2*Math.max(0,num('fa')),x=num('fx'),y=num('fy'),z=num('fz');
+ if($('fshape').value==='round')return x>0&&y>0?{round:1,d:y+e,l:x+e,e:e/2}:null;return x>0&&y>0&&z>0?{x:x+e,y:y+e,z:z+e,e:e/2}:null}
+
+try{$('fcut').checked=localStorage.getItem('cutview')==='1'}catch{}
+let db=null,rows=[],ready=false,chip='',editing=null,cutting=null,undo=null,timer,busy=false;
+const live=()=>rows.filter(p=>p.status!=='used'),get=id=>rows.find(p=>p.id===id);
+function section(p,max){
+ const x=S(p),c=`var(--${mat(p)})`;let g;
+ if(x===SH.bin)g=`<path d="M6 16h40l-5 28H11z" fill="${c}"/><path d="M12 16l6-9 7 9 6-11 8 11" fill="none" stroke="${c}" stroke-width="4"/>`;
+ else{const a=p.a||1,b=x.b?p.b||1:a,m=Math.max(a,b),k=(14+36*Math.sqrt(Math.min(1,m/max)))/m,w=Math.max(3,a*k),h=Math.max(3,b*k),t=Math.max(2,(p.t||0)*k),X=26-w/2,Y=26-h/2;
+ g=p.shape==='round'?`<circle cx="26" cy="26" r="${w/2}" fill="${c}"/>`:p.shape==='hex'?`<polygon points="${[0,1,2,3,4,5].map(i=>[26+w/Math.sqrt(3)*Math.cos(i*Math.PI/3),26+w/Math.sqrt(3)*Math.sin(i*Math.PI/3)].map(r1)).join(' ')}" fill="${c}"/>`:p.shape==='rtube'?`<circle cx="26" cy="26" r="${Math.max(1,w/2-t/2)}" fill="none" stroke="${c}" stroke-width="${t}"/>`:p.shape==='stube'?`<rect x="${X+t/2}" y="${Y+t/2}" width="${Math.max(1,w-t)}" height="${Math.max(1,h-t)}" fill="none" stroke="${c}" stroke-width="${t}"/>`:p.shape==='angle'?`<path d="M${X} ${Y}h${t}v${h-t}h${w-t}v${t}h${-w}z" fill="${c}"/>`:`<rect x="${X}" y="${Y}" width="${w}" height="${h}" fill="${c}"/>`}
+ return`<svg class="sec" viewBox="0 0 52 52" aria-hidden="true">${g}</svg>`}
+// Identical pieces in stock share a row; ids lists them. Used-up pieces and bins stay on their own.
+function group(v){const g=new Map();for(const p of v){const k=p.status==='used'||S(p)===SH.bin?p.id:JSON.stringify([mat(p),String(p.alloy||'').toLowerCase(),p.shape,p.a,p.b,p.t,p.len,p.loc||'',p.note||'']);const o=g.get(k);o?o.ids.push(p.id):g.set(k,{...p,ids:[p.id]})}
+ for(const o of g.values())o.ids.sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));return[...g.values()]}
+// A004, A005, A006, A009 reads A004–A006, A009.
+function ranges(ids){const out=[];for(const id of ids){const m=/^(.*?)(\d+)$/.exec(id),l=out.at(-1);if(m&&l&&l.p===m[1]&&l.w===m[2].length&&l.n+1===+m[2]){l.n++;l.to=id}else out.push({from:id,to:id,p:m?.[1],w:m?.[2].length,n:m?+m[2]:NaN})}
+ return out.map(o=>o.from===o.to?o.from:o.from+'–'+o.to).join(', ')}
+function draw(){
+ if(!ready)return;
+ const n=need(),off=$('fcut').checked,L=live(),q=$('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean),fm=$('fmat').value;
+ $('wcut').hidden=!n;$('clear').hidden=!($('fx').value||$('fy').value||$('fz').value);
+ $('chips').innerHTML=[['','All',L]].concat(Object.keys(MAT).map(k=>[k,MAT[k].n,L.filter(p=>mat(p)===k)])).filter(([k,,x])=>!k||x.length||k===chip).map(([k,t,x])=>`<button data-chip="${k}" aria-pressed="${k===chip}">${t} <small>${x.length} · ${r1(x.reduce((s,p)=>s+kg(p),0))} kg</small></button>`).join('');
+ let v=(n||!$('showused').checked?L:rows).filter(p=>(!chip||mat(p)===chip)&&q.every(w=>[p.id,M(p).n,p.alloy,S(p).n,dims(p),p.loc,p.note].join(' ').toLowerCase().includes(w)));
+ if(n){v=v.filter(p=>!fm||mat(p)===fm).map(p=>{const f=cutFor(p,n);return{...p,f,cut:f?.len}}).filter(p=>p.f).sort((a,b)=>off?area(a)*a.cut-area(b)*b.cut||a.len-b.len:area(a)*a.len-area(b)*b.len);
+  const s=n.round?`${r1(n.l)} × Ø${r1(n.d)}`:`${r1(n.x)} × ${r1(n.y)} × ${r1(n.z)}`;
+  $('findmsg').textContent=v.length?`${v.length} ${v.length===1?'piece fits':'pieces fit'} a ${s} mm blank, ${off?'least metal sawn off':'smallest piece'} first. Light blue is the finished part${off?'; the dashed line is the saw cut':''}.`:`Nothing in this view fits a ${s} mm blank.`}
+ else{$('findmsg').textContent='Enter a finished size to see which pieces it can be cut from.';
+  const o=Object.keys(MAT);v.sort((a,b)=>(a.status==='used')-(b.status==='used')||o.indexOf(mat(a))-o.indexOf(mat(b))||String(a.shape).localeCompare(String(b.shape))||area(a)-area(b)||(b.len||0)-(a.len||0))}
+ const ml=Math.max(1,...rows.map(p=>p.len||0)),ma=Math.max(1,...rows.map(p=>Math.max(p.a||0,p.b||0)));
+ $('list').innerHTML=!rows.length?`<div class="empty"><svg viewBox="0 0 600 150" aria-hidden="true"><path d="M0 138h600v6H0z" fill="var(--st)"/><path d="M20 108h540v30H20z" fill="var(--al)"/><path d="M20 108h540v7H20z" fill="#fff6"/><path d="M50 84h360v24H50z" fill="var(--br)"/><path d="M50 84h360v6H50z" fill="#fff6"/><path d="M430 72h100v36H430z" fill="var(--st)"/><path d="M430 72h100v7H430z" fill="#fff4"/><path d="M90 60h230v24H90z" fill="var(--cu)"/><path d="M90 60h230v6H90z" fill="#fff5"/></svg><h2>No stock listed yet</h2><p>Add each bar, plate or offcut you'd want to find again. Write its number on the end you don't cut from.</p><button data-add>Add the first piece</button></div>`
+ :v.length?`<ul>${group(v).map(p=>{const N=p.ids.length,ids=esc(p.ids.join(' ')),who=esc(ranges(p.ids)),x=S(p),u=p.status==='used',b=x===SH.bin,c=p.cut;
+  return`<li class="p${u?' used':''}${c?' fits':''}"><span class="id">${N>1?N+' ×':esc(p.id)}</span>${c?iso(p,p.f,n,off):section(p,ma)}<div class="body"><div class="nm">${esc([M(p).n,p.alloy].filter(Boolean).join(' '))} ${x.s} ${esc(dims(p))}${u?', used up':''}</div>${b||u?'':`<div class="bar" style="width:${Math.max(2,100*p.len/ml)}%"><i style="flex:1;background:var(--${mat(p)})"></i>${c&&off?`<i class="cut" style="width:${100*c/p.len}%"></i>`:''}</div>`}${c&&off?`<div class="fit">Saw off ${r1(c)} mm</div>`:''}${N>1?`<div class="nos">${who}</div>`:''}<div class="sub">${esc([p.loc,b||u||!density(p)?'':(kg(p)<1?Math.round(kg(p)*1000)+' g':r1(kg(p))+' kg')+(N>1?' each':''),p.note].filter(Boolean).join(' · '))}</div></div><div class="btns">${b||u?'':`<button class="use" data-use="${ids}" aria-label="Use ${who}">Use</button><button data-cut="${ids}" data-len="${c?r1(c):''}" aria-label="Cut ${who}">Cut</button>`}<button data-edit="${ids}" aria-label="Edit ${who}">Edit</button></div></li>`}).join('')}</ul>`:n?'':'<p>No pieces match.</p>';
+ const by={};L.forEach(p=>{const k=String(p.loc||'').trim()||'No place set';(by[k]??=[0,0])[0]+=kg(p);by[k][1]++});const ks=Object.entries(by).sort((a,b)=>b[1][0]-a[1][0]),top=Math.max(50,...ks.map(k=>k[1][0]));
+ $('where').hidden=!rows.length;$('locs').innerHTML=ks.map(([k,[w,c]])=>{const rk=/^rack level/i.test(k),ov=rk&&w>50;return`<div class="lo${ov?' over':''}"><span>${esc(k)}</span><div class="tr"><i style="width:${rk?Math.min(100,w*2):100*w/top}%"></i></div><b>${r1(w)}${rk?' of 50':''} kg</b></div>`}).join('');
+ $('places').innerHTML=[...new Set(['Rack level 1','Rack level 2','Offcut bin',...rows.map(p=>p.loc).filter(Boolean)])].map(k=>`<option value="${esc(k)}">`).join('')}
+function nextId(m,skip=[]){const p=MAT[m].p,t=new RegExp('^'+p+'(\\d+)$','i');return p+String(1+Math.max(0,...rows.map(r=>r.id).concat(skip).map(i=>+(t.exec(i)?.[1]||0)))).padStart(3,'0')}
+
+const WHY={invalid_argument:'The server did not accept this.'};
+// Runs one save with its buttons locked; the dialog stays open unless it succeeds.
+async function save(err,fn){if(busy)return false;busy=true;$(err).textContent='';const bs=[...document.querySelectorAll('dialog button:not([data-x]),#undo')];bs.forEach(b=>b.disabled=true);
+ const t=setTimeout(()=>$(err).textContent='Still saving. Check your connection.',10000);
+ try{await fn();return true}catch(e){$(err).textContent=e?.user||WHY[e?.code]||'Could not save. Check your connection and try again.';return false}finally{clearTimeout(t);busy=false;bs.forEach(b=>b.disabled=false)}}
+const body=p=>{const{id,...d}=p;return JSON.parse(JSON.stringify(d))},doc=id=>db.collection('stock').doc(id);
+// While pieces are being added one after another the message sits in that dialog, and stays until the next one.
+const fade=()=>{clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,12000)};
+function say(msg,back){const d=$('dp').open;undo=back;$('tmsg').textContent=msg;$('undo').hidden=!back;(d?$('pfoot'):document.body).prepend($('toast'));$('toast').hidden=false;d?clearTimeout(timer):fade()}
+$('dp').addEventListener('close',()=>{if($('pfoot').contains($('toast'))){document.body.prepend($('toast'));fade()}});
+$('undo').onclick=async()=>{const u=undo;if(!u)return;if(await save('tmsg',async()=>{for(const[id,was]of u)was?await doc(id).set(body(was)):await doc(id).delete()})){say('Undone.',null);if($('dp').open&&!editing){$('pid').value=nextId($('pmat').value);countUI()}}};
+
+// The numbers a new entry will get: the one typed, then the next ones up.
+function newIds(){const id=$('pid').value.trim().toUpperCase(),n=editing||$('pshape').value==='bin'?1:Math.floor(num('pn')),m=/^(.*?)(\d+)$/.exec(id);
+ if(!(n>=1&&n<=50))return{err:'Add between 1 and 50 at a time.'};if(n>1&&!m)return{err:'End the number with a digit, such as A012, to add several.'};
+ return{ids:Array.from({length:n},(_,i)=>i?m[1]+String(+m[2]+i).padStart(m[2].length,'0'):id)}}
+function countUI(){const x=newIds().ids;$('lpid').textContent=x?.length>1?`Numbers, up to ${x.at(-1)}`:'Number'}
+function shapeUI(){const x=SH[$('pshape').value],b=x===SH.bin;for(const k of['a','b','t'])$('w'+k).hidden=!x[k];$('wl').hidden=b;$('wn').hidden=b||!!editing;countUI();if(x.a)$('wa').firstChild.textContent=x.a;if(x.b)$('wb').firstChild.textContent=x.b}
+// Alloys already in the list for this material (used-up pieces included) come first, then the common ones.
+function alloyList(m){const seen=new Map();for(const a of[...rows.filter(p=>mat(p)===m).map(p=>String(p.alloy||'').trim()).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})),...MAT[m].a])if(a&&!seen.has(a.toLowerCase()))seen.set(a.toLowerCase(),a);return seen}
+function alloyUI(v=$('pal').value){const s=$('pal'),L=alloyList($('pmat').value);s.replaceChildren(new Option('Unknown',''),...[...L.values()].map(a=>new Option(a,a)),new Option('New alloy…','+'));s.value=v==='+'?v:L.get(String(v).trim().toLowerCase())||'';$('wal').hidden=s.value!=='+'}
+const alloyNow=()=>{const s=$('pal').value,t=$('palloy').value.trim().replace(/\s+/g,' ');return s!=='+'?s:t==='+'?'':alloyList($('pmat').value).get(t.toLowerCase())||t};
+// The next size still to fill in after this field, going round to any that were skipped.
+const sizes=()=>['pl','pa','pb','pt'].filter(i=>!$('w'+i[1]).hidden);
+function nextSize(from){const s=sizes(),i=s.indexOf(from);return[...s.slice(i+1),...s.slice(0,Math.max(0,i))].find(k=>!(num(k)>0))}
+const here=()=>document.activeElement?.closest?.('#fp')?document.activeElement.id:'';
+// Names the Next button, and sets what a phone keyboard shows on its Enter key.
+function nextUI(){const n=nextSize(here()),s=sizes();$('pfoot').classList.toggle('more',!!n);if(n)$('pnext').textContent='Next: '+$('w'+n[1]).firstElementChild.textContent.replace(', mm','');
+ for(const e of $('fp').querySelectorAll('input')){const k=nextSize(e.id);e.enterKeyHint=!k?'done':s.indexOf(e.id)>=0&&s.indexOf(k)>s.indexOf(e.id)?'next':'enter'}}
+function clearPiece(){for(const f of['pl','pa','pb','pt','ploc','pnote','palloy'])$(f).value='';$('pn').value=1}
+function openPiece(id){const p=id&&get(id);editing=p?id:null;$('dpt').textContent=p?'Edit '+id:'Add a piece';$('perr').textContent='';
+ if(p){$('pmat').value=mat(p);$('pshape').value=Object.hasOwn(SH,p.shape)?p.shape:'bin';for(const[f,k]of[['pa','a'],['pb','b'],['pt','t'],['pl','len'],['ploc','loc'],['pnote','note']])$(f).value=p[k]??''}
+ else{if(chip)$('pmat').value=chip;clearPiece()}
+ $('pid').value=p?id:nextId($('pmat').value);$('pid').disabled=!!p;$('pmore').hidden=$('pdel').hidden=false;if(p)$('pmore').hidden=true;else $('pdel').hidden=true;
+ $('pn').value=1;$('psave').textContent=!p?'Save and close':p.status==='used'?'Save and put back in stock':'Save';$('psave').className=p?'go':'';shapeUI();$('palloy').value='';alloyUI(p?p.alloy||'':$('pal').value==='+'?'':undefined);if(!$('dp').open)$('dp').showModal();$('dp').scrollTop=0;nextUI()}
+async function savePiece(more){
+ const sh=$('pshape').value,x=SH[sh],{ids,err}=newIds(),id=ids?.[0],d={mat:$('pmat').value,alloy:alloyNow(),shape:sh,loc:$('ploc').value.trim(),note:$('pnote').value.trim(),status:'in',updated:Date.now()};
+ const bad=(m,f)=>{$('perr').textContent=m;$(f).focus()};
+ if(err)return bad(err,'pn');
+ if(!ids.every(i=>/^[A-Z0-9_-]{1,20}$/.test(i)))return bad('Use letters, digits or dashes for the number, such as A012.','pid');
+ if(x!==SH.bin){for(const[f,k,on]of[['pa','a',x.a],['pb','b',x.b],['pt','t',x.t],['pl','len',1]])if(on){d[k]=num(f);if(!(d[k]>0))return bad('Fill in every size, in millimetres.',sizes().find(i=>!(num(i)>0)))}
+  if(x.t&&(sh==='angle'?d.t>=Math.min(d.a,d.b):2*d.t>=Math.min(d.a,d.b??d.a)))return bad('The wall is too thick for that size.','pt')}
+ const was=editing?get(editing):null;d.added=was?.added||Date.now();d.cuts=was?.cuts||[];
+ const dup=!editing&&ids.find(get);if(dup)return bad(dup+' is already taken. The next free number is '+nextId(d.mat)+'.','pid');
+ // Before the save, not after it: an iPhone only brings up its keyboard while the tap is being handled.
+ if(more)$(sizes()[0]||'ploc').focus();
+ if(!await save('perr',async()=>{
+  if(!editing){for(const i of ids)if((await doc(i).get()).exists)throw{user:i+' was just added on another device. Pick another number.'}}
+  const done=[];try{for(const i of ids){done.push(i);await doc(i).set(d)}}catch(e){if(!editing)for(const i of done)await doc(i).delete().catch(()=>{});throw e}}))return;
+ for(const i of ids)if(!rows.some(r=>r.id===i))rows.push({id:i,...d});draw();if(!more)$('dp').close();
+ say(was?id+' saved.':ids.length>1?`${ranges(ids)} added. Write the numbers on the pieces.`:`${id} added. Write it on the piece.`,ids.map(i=>[i,was]));
+ if(more){clearPiece();alloyUI(d.alloy);$('pid').value=nextId(d.mat,ids);countUI();nextUI()}}
+// Enter and the Next button both come here: on to the next size, then save.
+$('fp').onsubmit=e=>{e.preventDefault();const n=nextSize(here());if(n)$(n).focus();else savePiece(!editing)};
+$('pmore').onclick=()=>savePiece(true);$('psave').onclick=()=>savePiece(false);
+$('pfoot').onmousedown=e=>e.preventDefault(); // keeps the field in use, so the phone keyboard stays up
+for(const t of['focusin','input','change'])$('dp').addEventListener(t,nextUI);
+$('pdel').onclick=async()=>{const id=editing,was=get(id);if(was&&await save('perr',()=>doc(id).delete())){$('dp').close();say(id+' deleted.',[[id,was]])}};
+$('pmat').onchange=()=>{alloyUI();if(!editing)$('pid').value=nextId($('pmat').value);countUI()};$('pn').oninput=$('pid').oninput=countUI;$('pshape').onchange=shapeUI;$('pal').onchange=()=>{alloyUI();if(!$('wal').hidden)$('palloy').focus()};
+
+function plan(){const p=get(cutting),l=num('cl'),n=Math.floor(num('cn')),k=Math.max(0,num('ck'));if(!p||!(l>0)||n<1)return null;const gap=p.len-l*n;return{p,l,n,k,ok:gap>-1e-6,left:Math.max(0,r1(gap-k*n))}}
+function cutUI(){const c=plan();$('csave').disabled=!c?.ok;$('csum').textContent=!c?'Enter the length to saw off.':!c.ok?`Too long: only ${c.p.len} mm is left.`:c.left?`Leaves ${c.left} mm.`:'Uses up the whole piece.';$('ckeept').textContent=c?.n>1?`Keep the ${c.n} cut pieces in stock under their own numbers`:'Keep the cut piece in stock under its own number'}
+function openCut(id,len){const p=get(id);if(!p)return;cutting=id;$('dct').textContent='Cut '+id;$('csub').textContent=[M(p).n,p.alloy,S(p).s,dims(p)].filter(Boolean).join(' ');$('cl').value=len||'';$('cn').value=1;$('cfor').value='';$('ckeep').checked=false;$('cerr').textContent='';
+ try{$('ck').value=localStorage.getItem('kerf')??2}catch{}
+ const h=(p.cuts||[]).slice(-5).reverse();$('chist').innerHTML=h.length?`<h3>Last cuts</h3>${h.map(c=>`<div class="sub">${esc(new Date(c.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}: ${esc(c.len?`${c.n} × ${c.len} mm`:'used up')}${c.for?', '+esc(c.for):''}</div>`).join('')}`:'';
+ cutUI();if(!$('dc').open)$('dc').showModal();$('cl').focus()}
+$('fc').oninput=cutUI;
+$('fc').onsubmit=async e=>{e.preventDefault();const c=plan();if(!c?.ok)return;if(c.n>20&&$('ckeep').checked){$('cerr').textContent='Keep at most 20 cut pieces at a time.';return}
+ const now=Date.now(),{p}=c,was={...p},made=[];const next={len:c.left,status:c.left?'in':'used',updated:now,cuts:[...(p.cuts||[]),{at:now,len:c.l,n:c.n,kerf:c.k,for:$('cfor').value.trim()}].slice(-50)};
+ if($('ckeep').checked)for(let i=0;i<c.n;i++)made.push(nextId(mat(p),made));
+ try{localStorage.setItem('kerf',c.k)}catch{}
+ if(!await save('cerr',async()=>{for(const id of made)if((await doc(id).get()).exists)throw{user:id+' was just added on another device. Try again.'};await doc(p.id).update(next);for(const id of made)await doc(id).set({...body(was),len:c.l,status:'in',cuts:[],note:'Cut from '+p.id,added:now,updated:now})}))return cutUI();
+ $('dc').close();say(`${p.id}: ${c.left?c.left+' mm left':'used up'}.${made.length?' Kept as '+made.join(', ')+'.':''}`,[[p.id,was],...made.map(i=>[i,null])])};
+async function useUp(id,err,why=''){const p=get(id);if(!p||busy)return false;const was={...p},now=Date.now();
+ if(!await save(err,()=>doc(id).update({status:'used',updated:now,cuts:[...(p.cuts||[]),{at:now,for:why}].slice(-50)})))return false;say(id+' used up.',[[id,was]]);return true}
+$('cused').onclick=async()=>{if(await useUp(cutting,'cerr',$('cfor').value.trim()))$('dc').close();else cutUI()};
+const ACT={use:async id=>{if(!busy&&!await useUp(id,'tmsg')&&$('tmsg').textContent){$('undo').hidden=true;$('toast').hidden=false}},cut:(id,len)=>openCut(id,len),edit:id=>openPiece(id)};
+// With several identical pieces, ask which number is meant.
+function pick(act,ids,len){if(ids.length<2)return ACT[act](ids[0],len);$('dgt').textContent={use:'Use',cut:'Cut',edit:'Edit'}[act]+' which one?';
+ $('gl').replaceChildren(...ids.map(i=>{const b=document.createElement('button');b.type='button';b.textContent=i;b.onclick=()=>{$('dg').close();ACT[act](i,len)};return b}));$('dg').showModal()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if('x'in d)b.closest('dialog').close();else if('chip'in d){chip=d.chip;draw();document.querySelector(`[data-chip="${chip}"]`)?.focus()}else if(d.use)pick('use',d.use.split(' '));else if(d.cut)pick('cut',d.cut.split(' '),d.len);else if(d.edit)pick('edit',d.edit.split(' '));else if('add'in d)openPiece()});
+$('add').onclick=()=>openPiece();
+function findUI(){const r=$('fshape').value==='round';$('ly').textContent=r?'Diameter, mm':'Width, mm';$('lzw').hidden=r}
+$('find').oninput=()=>{findUI();draw()};$('find').onsubmit=e=>{e.preventDefault();document.activeElement?.blur()};
+$('fcut').onchange=()=>{try{localStorage.setItem('cutview',$('fcut').checked?1:0)}catch{}};
+$('clear').onclick=()=>{for(const i of['fx','fy','fz'])$(i).value='';draw()};$('q').oninput=draw;$('showused').onchange=draw;
+$('csv').onclick=async()=>{const f=['id','mat','alloy','shape','a','b','t','len','loc','status','note'],h='number,material,alloy,shape,a_mm,b_mm,wall_mm,length_mm,place,status,note,kg';
+ const c=v=>/[",\n]/.test(v=String(v??''))?'"'+v.replace(/"/g,'""')+'"':v;
+ const text=[h,...rows.map(p=>[...f.map(k=>c(k==='mat'?M(p).n:p[k])),r1(kg(p)*10)/10].join(','))].join('\n');
+ try{if(navigator.clipboard)await navigator.clipboard.writeText(text);else{const t=document.createElement('textarea');t.value=text;t.style='position:fixed;opacity:0';document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok)throw 0}say('Copied '+rows.length+' entries.',null)}catch{say('The browser blocked copying.',null)}};
+
+for(const[k,m]of Object.entries(MAT)){$('fmat').add(new Option(m.n,k));$('pmat').add(new Option(m.n,k))}for(const[k,s]of Object.entries(SH))$('pshape').add(new Option(s.n,k));
+
+const vv=window.visualViewport,room=()=>{const s=document.documentElement.style,z=vv.scale>1.01;for(const[k,v]of[['--vh',vv.height],['--vt',vv.offsetTop]])z?s.removeProperty(k):s.setProperty(k,v+'px')};
+if(vv){vv.addEventListener('resize',room);vv.addEventListener('scroll',room)}
+
+const slow=setTimeout(()=>$('state').textContent='The stock list has not loaded yet. Check your connection.',10000);
+const fail=m=>{clearTimeout(slow);$('state').textContent=m;$('add').disabled=true;if(!ready)$('list').textContent=''};
+db=window.stockDb;
+if(!db)fail('The stock list can’t be opened here. Open the page from the StockMan server.');
+else db.collection('stock').onSnapshot(s=>{rows=s.docs.map(d=>({...d.data(),id:d.id}));ready=true;clearTimeout(slow);$('state').textContent='';$('add').disabled=false;draw()});
+}
+</script></body></html>
