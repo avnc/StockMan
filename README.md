@@ -61,6 +61,9 @@ git pull && systemctl --user restart stockman
 
 StockMan's look owes its heritage to [Spoolman](https://github.com/Donkie/Spoolman), the 3D-printer filament tracker.
 
+## AI
+Fair warning, heavily Clauded. But tested and reviewed and seems to work well. If you find probs let me know by submitting an issue or doing a PR. 
+
 ## Licence
 
 [MIT](LICENSE)
